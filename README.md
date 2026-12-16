@@ -40,7 +40,7 @@ At this point our command `DestroyCylons` doesn't do much. As explained above, t
 class DestroyCylons
   include Adama::Command
 
-  validate_presence_of :captain
+  validates_presence_of :captain
 
   def call
     got_destroy_cylons(captain)
@@ -52,7 +52,7 @@ class DestroyCylons
 end
 ```
 
-Each validated attribute is available as an attr_accessor on the instance of the command, so you can reference them directly in the `#call` method. within the `#call` and `#rollback` instance methods due to an `attr_reader` in the `Adama::Command` module.
+When you pass `captain: :apollo`, the presence validator defines a `captain` accessor on the command. You can use it in both `#call` and `#rollback`.
 
 ### Invoker
 
@@ -110,9 +110,7 @@ It's important to see that we're using the `#run` instance method on the Invoker
 
 ### Errors
 
-`Adama::Command#call` or `Adama::Invoker#call` will *always* raise an error of type `Adama::Errors::BaseError`.
-
-More specifically:
+The `#run` method wraps command and invoker failures in subclasses of [`Adama::Errors::BaseError`](lib/adama/errors.rb).
 
 If a command fails, it will raise `Adama::Errors::CommandError`.
 
@@ -120,27 +118,15 @@ If a command fails while being called in an invoker, the commands will be rolled
 
 If a command fails while rolling back within the invoker, the invoker will raise `Adama::Errors::InvokerRollbackError`.
 
-The base error type `Adama::Errors::Adama` is designed to be initialized with three optional keyword args:
-
-`error` - the original exception that was rescued in the command or invoker.
-`command` - the failed command instance.
-`invoker` - the failed invoker instance, set if the command or rollback failed in an invoker.
+`Adama::Errors::BaseError` requires two keyword arguments, `error:` (the original exception) and `command:` (the failed command, or `nil` if no command is available).
 
 ```ruby
-module Adama
-  module Errors
-    class BaseError < StandardError
-      attr_reader :error, :command, :invoker
-
-      def initialize(error: nil, command: nil, invoker: nil)
-        @error = error
-        @command = command
-        @invoker = invoker
-      end
-    end
-  end
-end
+command = DestroyCylons.new(captain: :apollo)
+error = StandardError.new("Command failed")
+Adama::Errors::BaseError.new(error: error, command: command)
 ```
+
+The optional keywords `invoker:` and `backtrace:` both default to `nil`. Pass `invoker:` to identify the invoker and `backtrace:` to preserve the original backtrace.
 
 ### TODOS
 
